@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏰 塔防王國</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --grass: #4a7c3f;
+    --grass-light: #5a9e4a;
+    --dirt: #b5935a;
+    --dirt-light: #c9a96e;
+    --stone: #6b6b6b;
+    --gold: #f5c842;
+    --hp: #e84040;
+    --blue: #4488dd;
+    --teal: #2ab87a;
+    --purple: #7c4ddd;
+    --panel: rgba(20,16,10,0.92);
+    --border: rgba(245,200,66,0.25);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #1a1208;
+    color: #f0e8d0;
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(90,60,10,0.3) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(30,60,20,0.3) 0%, transparent 60%);
+  }
+  h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 18px;
+    color: var(--gold);
+    text-shadow: 0 0 20px rgba(245,200,66,0.5), 2px 2px 0 #7a4a00;
+    letter-spacing: 2px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  #top-bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .stat {
+    background: var(--panel);
+    border: 0.5px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: #b0a080;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stat strong { color: #f0e8d0; font-weight: 700; font-size: 15px; }
+  #canvas-wrap { position: relative; }
+  canvas {
+    display: block;
+    border-radius: 12px;
+    border: 1px solid rgba(245,200,66,0.3);
+    box-shadow: 0 0 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(245,200,66,0.1);
+    cursor: crosshair;
+  }
+  #tower-bar {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+  }
+  .tower-btn {
+    padding: 8px 16px;
+    font-size: 13px;
+    font-family: 'Noto Sans TC', sans-serif;
+    border: 1px solid rgba(245,200,66,0.2);
+    background: var(--panel);
+    border-radius: 8px;
+    cursor: pointer;
+    color: #c0b090;
+    transition: all 0.15s;
+  }
+  .tower-btn:hover { background: rgba(245,200,66,0.1); border-color: rgba(245,200,66,0.5); color: #f0e8d0; }
+  .tower-btn.selected { border-color: var(--gold); color: var(--gold); background: rgba(245,200,66,0.12); }
+  #ctrl-bar {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .ctrl-btn {
+    padding: 8px 20px;
+    font-size: 13px;
+    font-family: 'Noto Sans TC', sans-serif;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(40,35,25,0.9);
+    border-radius: 8px;
+    cursor: pointer;
+    color: #c0b090;
+    transition: all 0.15s;
+  }
+  .ctrl-btn:hover { background: rgba(60,50,30,0.9); color: #f0e8d0; }
+  .ctrl-btn.start { border-color: rgba(90,180,90,0.4); color: #7ddc7d; background: rgba(30,60,30,0.9); }
+  .ctrl-btn.start:hover { background: rgba(40,80,40,0.9); }
+  #msg {
+    font-size: 12px;
+    color: #907060;
+    margin-left: 4px;
+    max-width: 220px;
+  }
+  #legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: #706050;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .leg-item { display: flex; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+
+<h1>🏰 塔防王國</h1>
+
+<div id="top-bar">
+  <div class="stat">❤️ 生命 <strong id="hp">20</strong></div>
+  <div class="stat">💰 金幣 <strong id="gold">500</strong></div>
+  <div class="stat">🌊 波次 <strong id="wave">0</strong></div>
+  <div class="stat">💀 擊殺 <strong id="kills">0</strong></div>
+  <div class="stat">⭐ 得分 <strong id="score">0</strong></div>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="gc" width="660" height="380"></canvas>
+</div>
+
+<div id="tower-bar">
+  <span style="font-size:12px;color:#706050;">建造：</span>
+  <button class="tower-btn selected" onclick="selectTower('arrow',this)">🏹 弓箭手 50💰</button>
+  <button class="tower-btn" onclick="selectTower('cannon',this)">💣 砲手 80💰</button>
+  <button class="tower-btn" onclick="selectTower('freeze',this)">❄️ 冰法師 70💰</button>
+  <button class="tower-btn" onclick="selectTower('laser',this)">⚡ 閃電塔 120💰</button>
+</div>
+
+<div id="ctrl-bar">
+  <button class="ctrl-btn start" onclick="startWave()">▶ 開始波次</button>
+  <button class="ctrl-btn" onclick="toggleSpeed()" id="spdbtn">⏩ 加速</button>
+  <button class="ctrl-btn" onclick="resetGame()">↺ 重置</button>
+  <span id="msg">金幣500！點擊地圖空格建塔</span>
+</div>
+
+<div id="legend">
+  <div class="leg-item">🚩 起點</div>
+  <div class="leg-item">🏰 終點（基地）</div>
+  <div class="leg-item">👾 小怪 &nbsp;🐗 野豬 &nbsp;🐍 毒蛇 &nbsp;💀 骷髏 &nbsp;🐲 惡龍（波次5+）</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gc');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const COLS = 22, ROWS = 13;
+const CW = Math.floor(W/COLS), CH = Math.floor(H/ROWS);
+
+const PATH_CELLS = [
+  [0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[6,3],[6,2],[6,1],
+  [7,1],[8,1],[9,1],[10,1],[11,1],[12,1],[13,1],[13,2],[13,3],[13,4],[13,5],[13,6],
+  [14,6],[15,6],[16,6],[17,6],[18,6],[18,5],[18,4],[18,3],[18,2],[18,1],
+  [19,1],[20,1],[21,1],[21,2],[21,3],[21,4],[21,5],[21,6],[21,7],[21,8],
+  [20,8],[19,8],[18,8],[17,8],[16,8],[15,8],[14,8],[13,8],[13,9],[13,10],[13,11],[13,12],
+  [14,12],[15,12],[16,12],[17,12],[18,12],[19,12],[20,12],[21,12]
+];
+const pathSet = new Set(PATH_CELLS.map(([c,r])=>c+','+r));
+
+const TOWER_DEFS = {
+  arrow:  {cost:50,  range:3.5, damage:15, rate:55,  radius:10, name:'弓箭手'},
+  cannon: {cost:80,  range:2.8, damage:45, rate:110, radius:13, name:'砲手'},
+  freeze: {cost:70,  range:3.0, damage:5,  rate:80,  radius:11, name:'冰法師', slow:true},
+  laser:  {cost:120, range:4.0, damage:30, rate:38,  radius:12, name:'閃電塔', chain:2},
+};
+
+const ENEMY_TYPES = [
+  {maxHp:80,  spd:0.8, reward:10, emoji:'👾', scale:1.0},
+  {maxHp:200, spd:0.5, reward:25, emoji:'🐗', scale:1.4},
+  {maxHp:120, spd:1.3, reward:15, emoji:'🐍', scale:1.1},
+  {maxHp:500, spd:0.4, reward:60, emoji:'🐲', scale:1.8},
+  {maxHp:160, spd:1.0, reward:20, emoji:'💀', scale:1.2},
+];
+
+let towers=[], enemies=[], projectiles=[], particles=[], floats=[];
+let gold=500, hp=20, wave=0, kills=0, score=0;
+let waveActive=false, selectedType='arrow', gameOver=false, gameWon=false;
+let speed=1, animId, enemiesToSpawn=0, spawnTimer=0, eid=0;
+
+function selectTower(type, btn){
+  selectedType=type;
+  document.querySelectorAll('.tower-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  setMsg('建造 '+TOWER_DEFS[type].name+' ('+TOWER_DEFS[type].cost+'💰)');
+}
+function setMsg(t){ document.getElementById('msg').textContent=t; }
+function updateUI(){
+  document.getElementById('hp').textContent=hp;
+  document.getElementById('gold').textContent=gold;
+  document.getElementById('wave').textContent=wave;
+  document.getElementById('kills').textContent=kills;
+  document.getElementById('score').textContent=score;
+}
+
+canvas.addEventListener('click', e=>{
+  if(gameOver||gameWon) return;
+  const rect=canvas.getBoundingClientRect();
+  const scaleX=W/rect.width, scaleY=H/rect.height;
+  const col=Math.floor((e.clientX-rect.left)*scaleX/CW);
+  const row=Math.floor((e.clientY-rect.top)*scaleY/CH);
+  if(pathSet.has(col+','+row)){setMsg('❌ 不能在路徑上建塔！');return;}
+  if(towers.find(t=>t.col===col&&t.row===row)){setMsg('❌ 此處已有塔！');return;}
+  const def=TOWER_DEFS[selectedType];
+  if(gold<def.cost){setMsg('❌ 金幣不足！需要'+def.cost+'💰');return;}
+  gold-=def.cost;
+  towers.push({col,row,type:selectedType,...def,cooldown:0,angle:0});
+  updateUI(); setMsg('✅ 建造成功！');
+});
+
+function startWave(){
+  if(waveActive||gameOver||gameWon) return;
+  wave++; waveActive=true;
+  enemiesToSpawn=8+wave*4; spawnTimer=0;
+  setMsg('🌊 第'+wave+'波來襲！'); updateUI();
+}
+function toggleSpeed(){
+  speed=speed===1?2:1;
+  document.getElementById('spdbtn').textContent=speed===2?'▶ 正常':'⏩ 加速';
+  setMsg(speed===2?'⏩ 2倍速':'▶ 正常速度');
+}
+function resetGame(){
+  cancelAnimationFrame(animId);
+  towers=[];enemies=[];projectiles=[];particles=[];floats=[];
+  gold=500;hp=20;wave=0;kills=0;score=0;
+  waveActive=false;gameOver=false;gameWon=false;speed=1;enemiesToSpawn=0;spawnTimer=0;
+  document.getElementById('spdbtn').textContent='⏩ 加速';
+  updateUI(); setMsg('金幣500！點擊地圖空格建塔'); loop();
+}
+
+function spawnEnemy(){
+  let ti=0;
+  if(wave>=2&&Math.random()<0.3) ti=2;
+  if(wave>=3&&Math.random()<0.25) ti=1;
+  if(wave>=4&&Math.random()<0.2) ti=4;
+  if(wave>=5&&Math.random()<0.12) ti=3;
+  const t=ENEMY_TYPES[ti], hm=1+wave*0.18;
+  enemies.push({
+    id:eid++, pathIdx:0,
+    x:PATH_CELLS[0][0]*CW+CW/2, y:PATH_CELLS[0][1]*CH+CH/2,
+    hp:Math.round(t.maxHp*hm), maxHp:Math.round(t.maxHp*hm),
+    spd:t.spd, baseSpd:t.spd, reward:t.reward,
+    emoji:t.emoji, scale:t.scale, slow:0, wobble:Math.random()*Math.PI*2
+  });
+}
+
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function addFloat(x,y,text,color){floats.push({x,y:y-10,text,color,life:55,vy:-0.7});}
+
+function killEnemy(e){
+  for(let i=0;i<10;i++){
+    const a=Math.random()*Math.PI*2, s=1.5+Math.random()*2;
+    particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:22,r:3+Math.random()*3,
+      color:['#f7c1c1','#fac775','#c0dd97','#b5d4f4'][Math.floor(Math.random()*4)]});
+  }
+  addFloat(e.x,e.y,'+'+e.reward+'💰','#f5c842');
+  const idx=enemies.indexOf(e); if(idx>=0) enemies.splice(idx,1);
+  kills++; gold+=e.reward; score+=e.reward*2; updateUI();
+}
+
+function update(){
+  for(let s=0;s<speed;s++){
+    if(waveActive){
+      spawnTimer++;
+      if(spawnTimer>=55&&enemiesToSpawn>0){spawnEnemy();enemiesToSpawn--;spawnTimer=0;}
+      if(enemiesToSpawn===0&&enemies.length===0){
+        waveActive=false; gold+=30+wave*8; score+=wave*50; updateUI();
+        addFloat(W/2,H/2-30,'波次完成！+獎勵💰','#7ddc7d');
+        setMsg('✅ 波次完成！獲得獎勵金幣');
+        if(wave>=10){gameWon=true;}
+      }
+    }
+    for(let i=enemies.length-1;i>=0;i--){
+      const e=enemies[i];
+      e.wobble+=0.13;
+      e.spd=e.slow>0?e.baseSpd*0.35:e.baseSpd;
+      if(e.slow>0) e.slow--;
+      if(e.pathIdx>=PATH_CELLS.length-1){
+        hp--; enemies.splice(i,1); updateUI();
+        if(hp<=0) gameOver=true; continue;
+      }
+      const tgt={x:PATH_CELLS[e.pathIdx+1][0]*CW+CW/2,y:PATH_CELLS[e.pathIdx+1][1]*CH+CH/2};
+      const d=dist(e,tgt);
+      if(d<e.spd+1){e.pathIdx++;e.x=tgt.x;e.y=tgt.y;}
+      else{e.x+=(tgt.x-e.x)/d*e.spd;e.y+=(tgt.y-e.y)/d*e.spd;}
+    }
+    for(const t of towers){
+      t.cooldown=Math.max(0,t.cooldown-1);
+      if(t.cooldown>0) continue;
+      const rp=t.range*CW, tx=t.col*CW+CW/2, ty=t.row*CH+CH/2;
+      let target=null, best=Infinity;
+      for(const e of enemies){const d=dist({x:tx,y:ty},e);if(d<rp&&e.pathIdx<best){best=e.pathIdx;target=e;}}
+      if(!target) continue;
+      t.cooldown=t.rate; t.angle=Math.atan2(target.y-ty,target.x-tx);
+      if(t.type==='laser'){
+        let hit=[target], chain=t.chain||0;
+        while(chain-->0){
+          const last=hit[hit.length-1]; let next=null,nd=9999;
+          for(const e of enemies){if(hit.includes(e))continue;const d=dist(last,e);if(d<90&&d<nd){nd=d;next=e;}}
+          if(next) hit.push(next); else break;
+        }
+        for(const e of hit){
+          projectiles.push({x:tx,y:ty,tx:e.x,ty:e.y,type:'laser',life:10,eid:e.id});
+          e.hp-=t.damage; if(e.hp<=0) killEnemy(e);
+        }
+      } else {
+        projectiles.push({x:tx,y:ty,eid:target.id,type:t.type,damage:t.damage,slow:t.slow,life:180});
+      }
+    }
+    for(let i=projectiles.length-1;i>=0;i--){
+      const p=projectiles[i]; p.life--;
+      if(p.life<=0){projectiles.splice(i,1);continue;}
+      if(p.type==='laser') continue;
+      const e=enemies.find(en=>en.id===p.eid);
+      if(!e){projectiles.splice(i,1);continue;}
+      const d=dist(p,e);
+      if(d<7){
+        e.hp-=p.damage; if(p.slow) e.slow=70;
+        if(p.type==='cannon') for(const en of enemies) if(dist(en,e)<35) en.hp-=p.damage*0.5;
+        if(e.hp<=0) killEnemy(e);
+        projectiles.splice(i,1);
+      } else {p.x+=(e.x-p.x)/d*6;p.y+=(e.y-p.y)/d*6;}
+    }
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i]; p.life--; p.x+=p.vx; p.y+=p.vy; p.vy+=0.15;
+      if(p.life<=0) particles.splice(i,1);
+    }
+    for(let i=floats.length-1;i>=0;i--){
+      const f=floats[i]; f.life--; f.y+=f.vy; if(f.life<=0) floats.splice(i,1);
+    }
+  }
+}
+
+function drawTowerSprite(type, x, y, r, angle){
+  ctx.save(); ctx.translate(x,y);
+  if(type==='arrow'){
+    ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.fillStyle='#6b6b6b'; ctx.fill();
+    ctx.strokeStyle='#333'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='#fac775';
+    ctx.beginPath(); ctx.arc(0,-2,r*0.42,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#4488dd';
+    ctx.fillRect(-r*0.28,r*0.05,r*0.56,r*0.5);
+    ctx.rotate(angle);
+    ctx.strokeStyle='#ba7517'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(r*0.4,0); ctx.lineTo(r*1.05,0); ctx.stroke();
+    ctx.strokeStyle='#633806'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(r*0.45,0); ctx.lineTo(r*1.0,0); ctx.stroke();
+  } else if(type==='cannon'){
+    ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.fillStyle='#3a3a3a'; ctx.fill();
+    ctx.strokeStyle='#222'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#888';
+    ctx.beginPath(); ctx.arc(-r*0.58,r*0.48,r*0.28,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r*0.58,r*0.48,r*0.28,0,Math.PI*2); ctx.fill();
+    ctx.rotate(angle);
+    ctx.fillStyle='#222';
+    ctx.beginPath(); ctx.roundRect(r*0.18,-r*0.18,r*1.1,r*0.36,3); ctx.fill();
+    ctx.fillStyle='#444';
+    ctx.beginPath(); ctx.arc(r*1.32,0,r*0.2,0,Math.PI*2); ctx.fill();
+  } else if(type==='freeze'){
+    ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.fillStyle='#d0f0e8'; ctx.fill();
+    ctx.strokeStyle='#1D9E75'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle='#1D9E75'; ctx.lineWidth=1.5;
+    for(let a=0;a<6;a++){
+      ctx.save(); ctx.rotate(a*Math.PI/3);
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-r*0.72); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,-r*0.42); ctx.lineTo(-r*0.18,-r*0.58); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,-r*0.42); ctx.lineTo(r*0.18,-r*0.58); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(0,0,r*0.22,0,Math.PI*2);
+    ctx.fillStyle='#5DCAA5'; ctx.fill();
+  } else if(type==='laser'){
+    ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.fillStyle='#1a1030'; ctx.fill();
+    ctx.strokeStyle='#7F77DD'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle='#AFA9EC'; ctx.lineWidth=1;
+    for(let a=0;a<3;a++){
+      ctx.save(); ctx.rotate(a*Math.PI*2/3);
+      ctx.beginPath(); ctx.arc(0,0,r*0.52,0,Math.PI*1.5); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.rotate(angle);
+    ctx.fillStyle='#7F77DD';
+    ctx.beginPath(); ctx.arc(r*0.68,0,r*0.28,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#EEEDFE'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(r*0.68,0,r*0.13,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+  // Grass
+  ctx.fillStyle='#4a7c3f'; ctx.fillRect(0,0,W,H);
+  // Grid
+  ctx.strokeStyle='rgba(60,100,40,0.2)'; ctx.lineWidth=0.5;
+  for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*CW,0);ctx.lineTo(c*CW,H);ctx.stroke();}
+  for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*CH);ctx.lineTo(W,r*CH);ctx.stroke();}
+  // Path
+  for(const [c,r] of PATH_CELLS){
+    ctx.fillStyle='#c9a96e'; ctx.fillRect(c*CW,r*CH,CW,CH);
+    ctx.strokeStyle='rgba(160,130,80,0.4)'; ctx.lineWidth=0.5; ctx.strokeRect(c*CW,r*CH,CW,CH);
+  }
+  // Start/End
+  const s=PATH_CELLS[0], e=PATH_CELLS[PATH_CELLS.length-1];
+  ctx.font='16px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('🚩',s[0]*CW+CW/2,s[1]*CH+CH/2);
+  ctx.fillText('🏰',e[0]*CW+CW/2,e[1]*CH+CH/2);
+  // Towers
+  for(const t of towers) drawTowerSprite(t.type,t.col*CW+CW/2,t.row*CH+CH/2,t.radius,t.angle||0);
+  // Enemies
+  for(const en of enemies){
+    ctx.save(); ctx.translate(en.x,en.y+Math.sin(en.wobble)*1.5);
+    const fs=en.scale*14;
+    ctx.font=fs+'px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(en.emoji,0,0);
+    if(en.slow>0){ctx.font='9px serif';ctx.fillText('❄',fs*0.5,-fs*0.5);}
+    ctx.restore();
+    const bw=en.scale*22, bh=4, bx=en.x-bw/2, by=en.y-en.scale*14-8;
+    ctx.fillStyle='rgba(0,0,0,0.3)'; ctx.fillRect(bx,by,bw,bh);
+    const pct=Math.max(0,en.hp/en.maxHp);
+    ctx.fillStyle=pct>0.6?'#5a9e4a':pct>0.3?'#c9a06e':'#e84040';
+    ctx.fillRect(bx,by,bw*pct,bh);
+  }
+  // Projectiles
+  for(const p of projectiles){
+    if(p.type==='laser'){
+      ctx.save();
+      ctx.strokeStyle='#9F77FF'; ctx.lineWidth=2; ctx.globalAlpha=p.life/10;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.tx,p.ty); ctx.stroke();
+      ctx.globalAlpha=0.3; ctx.lineWidth=6; ctx.strokeStyle='#EEEDFE';
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.tx,p.ty); ctx.stroke();
+      ctx.restore();
+    } else if(p.type==='arrow'){
+      const en=enemies.find(en=>en.id===p.eid);
+      if(en){const a=Math.atan2(en.y-p.y,en.x-p.x); ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(a); ctx.font='10px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('➤',0,0); ctx.restore();}
+    } else if(p.type==='cannon'){
+      ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2); ctx.fillStyle='#222'; ctx.fill();
+      ctx.strokeStyle='#888'; ctx.lineWidth=1; ctx.stroke();
+    } else if(p.type==='freeze'){
+      ctx.font='12px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('❄',p.x,p.y);
+    }
+  }
+  // Particles
+  for(const p of particles){
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=p.color; ctx.globalAlpha=p.life/22; ctx.fill(); ctx.globalAlpha=1;
+  }
+  // Float texts
+  ctx.textAlign='center';
+  for(const f of floats){
+    ctx.font='bold 12px sans-serif'; ctx.fillStyle=f.color; ctx.globalAlpha=Math.min(1,f.life/30);
+    ctx.fillText(f.text,f.x,f.y); ctx.globalAlpha=1;
+  }
+  // Overlay
+  if(gameOver||gameWon){
+    ctx.fillStyle='rgba(0,0,0,0.65)'; ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='bold 34px Noto Sans TC'; ctx.fillStyle='#f5e8c0';
+    ctx.fillText(gameWon?'🎉 勝利！守住王國！':'💀 遊戲結束',W/2,H/2-24);
+    ctx.font='17px Noto Sans TC'; ctx.fillStyle='#c0a060';
+    ctx.fillText('得分 '+score+'　擊殺 '+kills,W/2,H/2+16);
+    ctx.font='13px Noto Sans TC'; ctx.fillStyle='#807060';
+    ctx.fillText('點擊「重置」重新開始',W/2,H/2+52);
+  }
+}
+
+function loop(){ update(); render(); animId=requestAnimationFrame(loop); }
+updateUI(); loop();
+</script>
+</body>
+</html>
